@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Affilab License Generator</title>
+
+  <style>
+    body {
+      font-family: Arial;
+      background: #020617;
+      color: white;
+      padding: 30px;
+      max-width: 500px;
+      margin: auto;
+    }
+
+    h2 {
+      color: #6366f1;
+    }
+
+    input, textarea, button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 10px;
+      border-radius: 10px;
+      border: none;
+    }
+
+    input, textarea {
+      background: #0f172a;
+      color: white;
+    }
+
+    button {
+      background: linear-gradient(135deg,#5046e5,#7c3aed);
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    textarea {
+      height: 120px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>License Generator</h2>
+
+<label>Device ID</label>
+<input id="device" placeholder="Paste Device ID user">
+
+<button onclick="generate()">Generate License</button>
+
+<label>License Result</label>
+<textarea id="result" readonly></textarea>
+
+<button onclick="copy()">Copy License</button>
+
+<script>
+async function generate() {
+  const device = document.getElementById('device').value
+
+  if (!device) {
+    alert('Masukkan Device ID')
+    return
+  }
+
+  const enc = new TextEncoder()
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode("AFFI_SECRET_2026"),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  )
+
+  const sig = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    enc.encode(device)
+  )
+
+  // 🔥 ambil byte → base64 → bersihin
+  let base = btoa(String.fromCharCode(...new Uint8Array(sig)))
+    .replace(/[^A-Z0-9]/gi, '') // buang simbol
+    .toUpperCase()
+
+  // 🔥 ambil 16 karakter saja
+  base = base.substring(0, 16)
+
+  // 🔥 format AFFI-XXXX-XXXX-XXXX
+  const license = 'AFFI-' + base.match(/.{1,4}/g).join('-')
+
+  document.getElementById('result').value = license
+}
+
+function copy() {
+  const val = document.getElementById('result').value
+  navigator.clipboard.writeText(val)
+  alert('License copied!')
+}
+</script>
+
+</body>
+</html>
