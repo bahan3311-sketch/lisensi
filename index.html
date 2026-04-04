@@ -2,45 +2,15 @@
 <html>
 <head>
   <title>Affilab License Generator</title>
-
   <style>
-    body {
-      font-family: Arial;
-      background: #020617;
-      color: white;
-      padding: 30px;
-      max-width: 500px;
-      margin: auto;
-    }
-
-    h2 {
-      color: #6366f1;
-    }
-
-    input, textarea, button {
-      width: 100%;
-      padding: 12px;
-      margin-top: 10px;
-      border-radius: 10px;
-      border: none;
-    }
-
-    input, textarea {
-      background: #0f172a;
-      color: white;
-    }
-
-    button {
-      background: linear-gradient(135deg,#5046e5,#7c3aed);
-      color: white;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    textarea {
-      height: 120px;
-      word-break: break-all;
-    }
+body {font-family: Arial, sans-serif;background: #020617;color: white;padding: 30px;max-width: 500px;margin: auto;}
+h2 {color: #6366f1;text-align: center;}
+label {display: block;margin-top: 20px;margin-bottom: 5px;font-weight: bold;}
+input, select, button {width: 100%;padding: 12px;margin-top: 5px;border-radius: 10px;border: none;font-size: 16px;box-sizing: border-box;}
+input {background: #0f172a;color: white;}
+select {background: #0f172a;color: white;appearance: none;-webkit-appearance: none;-moz-appearance: none;cursor: pointer;}
+button {background: linear-gradient(135deg,#5046e5,#7c3aed);color: white;font-weight: bold;cursor: pointer;transition: background 0.3s ease;}
+button:hover {background: linear-gradient(135deg,#7c3aed,#5046e5);}
   </style>
 </head>
 
@@ -48,19 +18,25 @@
 
 <h2>License Generator</h2>
 
-<label>Device IDD</label>
+<label>Device ID</label>
 <input id="device" placeholder="Paste Device ID user">
+
+<label>Plan</label>
+<select id="plan">
+  <option value="basic">Basic</option>
+  <option value="pro">Pro</option>
+</select>
 
 <button onclick="generate()">Generate License</button>
 
 <label>License Result</label>
-<textarea id="result" readonly></textarea>
-
+<input id="result" readonly>
 <button onclick="copy()">Copy License</button>
 
 <script>
 async function generate() {
   const device = document.getElementById('device').value
+  const plan = document.getElementById('plan').value
 
   if (!device) {
     alert('Masukkan Device ID')
@@ -68,10 +44,11 @@ async function generate() {
   }
 
   const enc = new TextEncoder()
+  const secret = plan === 'pro' ? "AFFI_SECRET_PRO_2026" : "AFFI_SECRET_BASIC_2026" // 🔥 SECRET DIBEDAKAN PER PLAN
 
   const key = await crypto.subtle.importKey(
     "raw",
-    enc.encode("AFFI_SECRET_2026"),
+    enc.encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -85,15 +62,11 @@ async function generate() {
 
   // 🔥 ambil byte → base64 → bersihin
   let base = btoa(String.fromCharCode(...new Uint8Array(sig)))
-    .replace(/[^A-Z0-9]/gi, '') // buang simbol
+    .replace(/[^A-Z0-9]/gi, '')
     .toUpperCase()
-
-  // 🔥 ambil 16 karakter saja
-  base = base.substring(0, 16)
-
-  // 🔥 format AFFI-XXXX-XXXX-XXXX
-  const license = 'AFFI-' + base.match(/.{1,4}/g).join('-')
-
+	
+  base = base.substring(0, 16)  // 🔥 ambil 16 karakter saja
+  const license = 'AFFI-' + base.match(/.{1,4}/g).join('-') // 🔥 format AFFI-XXXX-XXXX-XXXX
   document.getElementById('result').value = license
 }
 
