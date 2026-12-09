@@ -22,9 +22,10 @@ button:hover {background: linear-gradient(135deg,#7c3aed,#5046e5);}
 <input id="device" placeholder="Paste Device ID user">
 
 <label>Plan</label>
+<!-- Pilihan jenis lisensi yang diterbitkan. -->
 <select id="plan">
-  <option value="basic">Basic</option>
-  <option value="pro">Pro</option>
+  <option value="trial">TRIAL (3 hari)</option>
+  <option value="lifetime">LIFE TIME</option>
 </select>
 
 <button onclick="generate()">Generate License</button>
@@ -34,46 +35,103 @@ button:hover {background: linear-gradient(135deg,#7c3aed,#5046e5);}
 <button onclick="copy()">Copy License</button>
 
 <script>
-async function generate() {
-  const device = document.getElementById('device').value
-  const plan = document.getElementById('plan').value
+// Private key Ed25519 untuk menerbitkan lisensi.
+// Pasangan public key-nya sudah dipasang pada main.js.
+const PRIVATE_KEY_PKCS8 = 'MC4CAQAwBQYDK2VwBCIEIGnnhwEKTMZfQJ2IaQS2ktfyj9O/4pkrJJyUuTtXnmcC'
 
-  if (!device) {
-    alert('Masukkan Device ID')
+// Mengubah byte menjadi Base64 URL-safe.
+function toBase64Url(bytes) {
+  let binary = ''
+
+  bytes.forEach(byte => {
+    binary += String.fromCharCode(byte)
+  })
+
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '')
+}
+
+// Membuat kode lisensi.
+async function generate() {
+
+  const device = document.getElementById('device').value.trim().toLowerCase()
+  const type = document.getElementById('plan').value
+
+  // Validasi Device ID.
+  if (!/^[a-f0-9]{64}$/.test(device)) {
+    alert('Device ID tidak valid.')
     return
   }
 
-  const enc = new TextEncoder()
-  const secret = plan === 'pro' ? "AFFI_SECRET_PRO_2026" : "AFFI_SECRET_BASIC_2026" // 🔥 SECRET DIBEDAKAN PER PLAN
+  try {
 
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  )
+    // Data lisensi yang akan ditandatangani.
+    const payload = {
+      version: 2,
+      licenseId: crypto.randomUUID(),
+      deviceId: device,
+      type: type,
+      issuedAt: new Date().toISOString(),
+      trialDays: type === 'trial' ? 3 : null
+    }
 
-  const sig = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    enc.encode(device)
-  )
+    const payloadBytes = new TextEncoder().encode(
+      JSON.stringify(payload)
+    )
 
-  // 🔥 ambil byte → base64 → bersihin
-  let base = btoa(String.fromCharCode(...new Uint8Array(sig)))
-    .replace(/[^A-Z0-9]/gi, '')
-    .toUpperCase()
-	
-  base = base.substring(0, 16)  // 🔥 ambil 16 karakter saja
-  const license = 'AFFI-' + base.match(/.{1,4}/g).join('-') // 🔥 format AFFI-XXXX-XXXX-XXXX
-  document.getElementById('result').value = license
+    // Import private key Ed25519.
+    const privateKey = await crypto.subtle.importKey(
+      'pkcs8',
+      Uint8Array.from(
+        atob(PRIVATE_KEY_PKCS8),
+        char => char.charCodeAt(0)
+      ),
+      { name: 'Ed25519' },
+      false,
+      ['sign']
+    )
+
+    // Membuat tanda tangan digital.
+    const signature = await crypto.subtle.sign(
+      'Ed25519',
+      privateKey,
+      payloadBytes
+    )
+
+    // Format lisensi AFFI.
+    const license =
+      'AFFI.' +
+      toBase64Url(payloadBytes) +
+      '.' +
+      toBase64Url(new Uint8Array(signature))
+
+    document.getElementById('result').value = license
+
+  } catch (err) {
+
+    console.error(err)
+
+    alert(
+      'Gagal membuat lisensi. Gunakan browser Chrome atau Chromium terbaru.'
+    )
+  }
 }
 
+// Menyalin kode lisensi.
 function copy() {
+
   const val = document.getElementById('result').value
+
+  if (!val) {
+    alert('Buat lisensi terlebih dahulu.')
+    return
+  }
+
   navigator.clipboard.writeText(val)
-  alert('License copied!')
+    .then(() => alert('License copied!'))
+    .catch(() => alert('Gagal menyalin lisensi. Silakan salin manual.'))
 }
 </script>
 
